@@ -11,9 +11,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-TOKEN = os.getenv("MTU4Nzg5OTg1NDE0MTc4NDE2OQ.GOnby3.vcKQ5uP_9RXoiJM3DnguzDrc_D01Xil4htRLfU") 
+TOKEN = "MTU4Nzg5OTg1NDE0MTc4NDE2OQ.GOnby3.vcKQ5uP_9RXoiJM3DnguzDrc_D01Xil4htRLfU"
 
-PLIK_BAZY = "baza_eh.json"
+PLIK_BAZY = "baza_rp_setup.json"
 
 EMOTKA_AKTYWNY = "🟢"
 EMOTKA_NIEAKTYWNY = "🔴"
@@ -160,7 +160,7 @@ def generuj_czesci_obsady(guild: discord.Guild) -> list[str]:
 
     if not przedzialki:
         if not role_zwykle:
-            linie.append(f"{EMOTKA_KROPKA} Brak ról w obsadzie (użyj `/korekta` aby dodać role).")
+            linie.append(f"{EMOTKA_KROPKA} Brak ról w obsadzie.")
             return podziel_na_wiadomosci(linie)
         for rola in role_zwykle:
             linie.append(rola.mention)
@@ -266,7 +266,7 @@ def pobierz_role_weryfikacji(guild: Optional[discord.Guild], channel_id: Optiona
     return guild.get_role(int(rola_id)) if rola_id else None
 
 
-class VerifyCodeModal(discord.ui.Modal, title="Project EH — Weryfikacja"):
+class VerifyCodeModal(discord.ui.Modal, title="Weryfikacja konta Roblox"):
     nick_roblox = discord.ui.TextInput(
         label="Twój dokładny nick z Roblox",
         placeholder="Np. JanKowalski",
@@ -277,10 +277,10 @@ class VerifyCodeModal(discord.ui.Modal, title="Project EH — Weryfikacja"):
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(thinking=True, ephemeral=True)
         nick = self.nick_roblox.value.strip()
-        kod = f"EH-{random.randint(1000, 9999)}"
+        kod = f"RP-{random.randint(1000, 9999)}"
 
         embed = discord.Embed(
-            title="🔗 Weryfikacja Roblox — Project EH",
+            title="🔗 Weryfikacja konta Roblox",
             description=(
                 f"Aby zweryfikować konto **{nick}**:\n\n"
                 f"1️⃣ Skopiuj kod:\n```{kod}```\n"
@@ -340,12 +340,12 @@ class VerifyCheckActionView(discord.ui.View):
                 rola = pobierz_role_weryfikacji(interaction.guild, self.channel_id or interaction.channel_id)
                 if rola:
                     try:
-                        await interaction.user.add_roles(rola, reason="Weryfikacja Roblox - Project EH")
+                        await interaction.user.add_roles(rola, reason="Weryfikacja Roblox")
                         info_roli = f"\nNadano rolę: {rola.mention}"
                     except discord.Forbidden:
                         info_roli = f"\n⚠️ Przesuń rolę bota wyżej niż {rola.mention}!"
                 else:
-                    info_roli = "\n⚠️ Nie ustawiono roli weryfikacji w `/weryfikacja`."
+                    info_roli = "\n⚠️ Nie ustawiono roli weryfikacji."
 
             await interaction.followup.send(
                 f"✅ Zweryfikowano pomyślnie jako **{self.roblox_nick}**!{info_roli}",
@@ -362,7 +362,7 @@ class VerifyPanelView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
-    @discord.ui.button(label="Zweryfikuj się", style=discord.ButtonStyle.green, custom_id="eh_verify_btn")
+    @discord.ui.button(label="Zweryfikuj się", style=discord.ButtonStyle.green, custom_id="rp_verify_btn")
     async def zweryfikuj_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(VerifyCodeModal())
 
@@ -378,14 +378,17 @@ class SetupBot(commands.Bot):
 
     async def setup_hook(self):
         self.add_view(VerifyPanelView())
-        await self.tree.sync()
-        print(f"[SETUP] Zsynchronizowano komendy dla {self.user}")
+        try:
+            await self.tree.sync()
+            print(f"[SETUP] Zsynchronizowano komendy dla {self.user}")
+        except discord.HTTPException as e:
+            print(f"[SETUP] Błąd synchronizacji komend: {e}")
 
     async def on_ready(self):
-        await self.change_presence(activity=discord.Activity(type=discord.ActivityType.playing, name="Project EH RP"))
+        await self.change_presence(activity=discord.Activity(type=discord.ActivityType.playing, name="Serwer RP"))
         if not self.odswiez_obsade.is_running():
             self.odswiez_obsade.start()
-        print(f"[SETUP] Bot poboczny online jako {self.user}!")
+        print(f"[SETUP] Bot online jako {self.user}!")
 
     @tasks.loop(seconds=60)
     async def odswiez_obsade(self):
@@ -410,7 +413,7 @@ async def znajdz_lub_utworz_role(
         color=kolor,
         hoist=hoist,
         permissions=uprawnienia or discord.Permissions.none(),
-        reason="Project EH RP — /server",
+        reason="Konfiguracja serwera RP (/server)",
     )
 
 
@@ -426,11 +429,11 @@ async def znajdz_lub_utworz_kategorie(
     return await guild.create_category(
         name=nazwa,
         overwrites=overwrites,
-        reason="Project EH RP — /server",
+        reason="Konfiguracja serwera RP (/server)",
     )
 
 
-@bot.tree.command(name="server", description="Buduje serwer RP Project EH wraz z systemami weryfikacji i obsady")
+@bot.tree.command(name="server", description="Buduje serwer RP wraz z systemami weryfikacji i obsady")
 @app_commands.describe(nazwa_serwera="Opcjonalnie: nowa nazwa serwera")
 async def server_cmd(interaction: discord.Interaction, nazwa_serwera: Optional[str] = None):
     if not interaction.guild or not isinstance(interaction.user, discord.Member):
@@ -447,13 +450,11 @@ async def server_cmd(interaction: discord.Interaction, nazwa_serwera: Optional[s
         if nazwa_serwera:
             await guild.edit(name=nazwa_serwera)
 
-        # Przedziałki (takie jak w głównym bocie)
         p_zarzad = await znajdz_lub_utworz_role(guild, "━━ ZARZĄD ━━", discord.Color.dark_grey(), hoist=False)
         p_admin = await znajdz_lub_utworz_role(guild, "━━ ADMINISTRACJA ━━", discord.Color.dark_grey(), hoist=False)
         p_frakcje = await znajdz_lub_utworz_role(guild, "━━ FRAKCJE RP ━━", discord.Color.dark_grey(), hoist=False)
         p_gracze = await znajdz_lub_utworz_role(guild, "━━ OBYWATELE ━━", discord.Color.dark_grey(), hoist=False)
 
-        # Role główne RP + administracja
         r_zarzad = await znajdz_lub_utworz_role(
             guild, "Zarząd Główny", discord.Color.dark_red(),
             uprawnienia=discord.Permissions(administrator=True),
@@ -475,12 +476,10 @@ async def server_cmd(interaction: discord.Interaction, nazwa_serwera: Optional[s
         r_zweryfikowany = await znajdz_lub_utworz_role(guild, "Zweryfikowany", discord.Color.green(), hoist=False)
         r_cywil = await znajdz_lub_utworz_role(guild, "Cywil", discord.Color.light_grey())
 
-        # Zapis przedziałek i ról obsady do bazy (kompatybilne z systemem obsady)
         baza["przedzialki_role"] = [p_zarzad.id, p_admin.id, p_frakcje.id, p_gracze.id]
         baza["obsada_role"] = [r_zarzad.id, r_admin.id, r_mod.id]
         baza["obsada_wykluczone"] = []
 
-        # Uprawnienia kategorii
         info_perm = {
             everyone: discord.PermissionOverwrite(view_channel=True, send_messages=False, add_reactions=False),
             r_zarzad: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_messages=True),
@@ -501,109 +500,4 @@ async def server_cmd(interaction: discord.Interaction, nazwa_serwera: Optional[s
             r_mechanik: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
             r_mod: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_messages=True),
             r_admin: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_messages=True),
-            r_zarzad: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_messages=True),
-        }
-        admin_perm = {
-            everyone: discord.PermissionOverwrite(view_channel=False),
-            r_mod: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-            r_admin: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-            r_zarzad: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-        }
-        zarzad_perm = {
-            everyone: discord.PermissionOverwrite(view_channel=False),
-            r_zarzad: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-        }
-
-        uklad = [
-            ("📌・INFORMACJE", info_perm, [
-                ("text", "📜・regulamin"),
-                ("text", "📢・ogłoszenia"),
-                ("text", "👥・obsada-admin"),
-            ]),
-            ("✅・WERYFIKACJA", verify_perm, [
-                ("text", "🔐・weryfikacja"),
-            ]),
-            ("🎭・MIASTO RP", rp_perm, [
-                ("text", "💭・chat-rp"),
-                ("text", "📰・wiadomości-rp"),
-                ("text", "📝・podania-frakcje"),
-                ("voice", "🎙️・RP Głosowy 1"),
-                ("voice", "🎙️・RP Głosowy 2"),
-            ]),
-            ("🛡️・ADMINISTRACJA", admin_perm, [
-                ("text", "🔒・chat-admin"),
-                ("text", "📋・raporty-logi"),
-                ("voice", "🎧・Narada Adminów"),
-            ]),
-            ("👑・ZARZĄD", zarzad_perm, [
-                ("text", "🗝️・chat-zarząd"),
-                ("voice", "🏛️・Sala Zarządu"),
-            ]),
-        ]
-
-        kanal_weryfikacji: Optional[discord.TextChannel] = None
-        kanal_obsady: Optional[discord.TextChannel] = None
-
-        for nazwa_kat, perm, kanaly in uklad:
-            kategoria = await znajdz_lub_utworz_kategorie(guild, nazwa_kat, perm)
-            for typ, nazwa_kanalu in kanaly:
-                if typ == "text":
-                    kanal = discord.utils.get(kategoria.text_channels, name=nazwa_kanalu)
-                    if not kanal:
-                        kanal = await guild.create_text_channel(name=nazwa_kanalu, category=kategoria)
-                    if nazwa_kanalu == "🔐・weryfikacja":
-                        kanal_weryfikacji = kanal
-                    elif nazwa_kanalu == "👥・obsada-admin":
-                        kanal_obsady = kanal
-                else:
-                    if not discord.utils.get(kategoria.voice_channels, name=nazwa_kanalu):
-                        await guild.create_voice_channel(name=nazwa_kanalu, category=kategoria)
-
-        # Podpięcie systemu weryfikacji
-        if kanal_weryfikacji:
-            baza["role_weryfikacji"][f"guild:{guild.id}"] = r_zweryfikowany.id
-            baza["role_weryfikacji"][f"channel:{kanal_weryfikacji.id}"] = r_zweryfikowany.id
-            embed_ver = discord.Embed(
-                title="✅ WERYFIKACJA — PROJECT EH RP",
-                description=(
-                    "Kliknij przycisk poniżej, aby zweryfikować konto **Roblox**.\n"
-                    f"Nadawana rola: {r_zweryfikowany.mention}"
-                ),
-                color=discord.Color.green(),
-                timestamp=datetime.now(),
-            )
-            await kanal_weryfikacji.send(embed=embed_ver, view=VerifyPanelView())
-
-        # Podpięcie systemu obsady z auto-odświeżaniem
-        if kanal_obsady:
-            async with OBSADA_LOCK:
-                czesci = generuj_czesci_obsady(guild)
-                msg_ids = await wyslij_czesci_obsady(kanal_obsady, czesci)
-                baza["obsada_kanal"] = kanal_obsady.id
-                baza["obsada_wiadomosci"] = msg_ids
-
-        zapisz_baze(baza)
-
-        await interaction.followup.send(
-            "✅ Gotowe! `/server` zbudował strukturę RP, uprawnienia oraz podpiął weryfikację Roblox i auto-obsadę.",
-            ephemeral=True,
-        )
-
-    except discord.Forbidden:
-        await interaction.followup.send(
-            "❌ Brak uprawnień! Daj botowi rolę **Administrator** i przesuń ją na samą górę listy ról.",
-            ephemeral=True,
-        )
-    except discord.HTTPException as e:
-        await interaction.followup.send(f"❌ Błąd Discord API: `{e}`", ephemeral=True)
-
-
-if __name__ == "__main__":
-    if not TOKEN or TOKEN == "Wklej_tutaj_swój_token_między_cudzysłowy":
-        print("[BŁĄD] Wklej swój TOKEN bota pobocznego w zmiennej TOKEN.")
-        sys.exit(1)
-    try:
-        bot.run(TOKEN)
-    except discord.PrivilegedIntentsRequired:
-        print("[BŁĄD] Włącz Presence Intent, Server Members Intent i Message Content Intent w Discord Developer Portal.")
-        sys.exit(1)
+            r_zarzad: discord.
