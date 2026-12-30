@@ -11,7 +11,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-TOKEN = "MTU4Nzg5OTg1NDE0MTc4NDE2OQ.GOnby3.vcKQ5uP_9RXoiJM3DnguzDrc_D01Xil4htRLfU"
+TOKEN = os.getenv("MTU4Nzg5OTg1NDE0MTc4NDE2OQ.GOnby3.vcKQ5uP_9RXoiJM3DnguzDrc_D01Xil4htRLfU", "").strip()
+
 
 PLIK_BAZY = "baza_rp_setup.json"
 
