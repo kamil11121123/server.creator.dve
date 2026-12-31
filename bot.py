@@ -11,8 +11,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-TOKEN = os.getenv("MTU4Nzg5OTg1NDE0MTc4NDE2OQ.GOnby3.vcKQ5uP_9RXoiJM3DnguzDrc_D01Xil4htRLfU", "").strip()
-
+TOKEN = os.getenv("DISCORD_SETUP_TOKEN") or os.getenv("TOKEN") or "MTU4Nzg5OTg1NDE0MTc4NDE2OQ.GQVeVg.9Kzdx9-IW8xiB3SAjkE9OfQNGet7MozzpQpU_8"
 
 PLIK_BAZY = "baza_rp_setup.json"
 
@@ -389,116 +388,4 @@ class SetupBot(commands.Bot):
         await self.change_presence(activity=discord.Activity(type=discord.ActivityType.playing, name="Serwer RP"))
         if not self.odswiez_obsade.is_running():
             self.odswiez_obsade.start()
-        print(f"[SETUP] Bot online jako {self.user}!")
-
-    @tasks.loop(seconds=60)
-    async def odswiez_obsade(self):
-        await zaktualizuj_wiadomosci_obsady(self)
-
-
-bot = SetupBot()
-
-
-async def znajdz_lub_utworz_role(
-    guild: discord.Guild,
-    nazwa: str,
-    kolor: discord.Color,
-    hoist: bool = True,
-    uprawnienia: Optional[discord.Permissions] = None,
-) -> discord.Role:
-    istniejaca = discord.utils.get(guild.roles, name=nazwa)
-    if istniejaca:
-        return istniejaca
-    return await guild.create_role(
-        name=nazwa,
-        color=kolor,
-        hoist=hoist,
-        permissions=uprawnienia or discord.Permissions.none(),
-        reason="Konfiguracja serwera RP (/server)",
-    )
-
-
-async def znajdz_lub_utworz_kategorie(
-    guild: discord.Guild,
-    nazwa: str,
-    overwrites: dict[discord.Role | discord.Member, discord.PermissionOverwrite],
-) -> discord.CategoryChannel:
-    istniejaca = discord.utils.get(guild.categories, name=nazwa)
-    if istniejaca:
-        await istniejaca.edit(overwrites=overwrites)
-        return istniejaca
-    return await guild.create_category(
-        name=nazwa,
-        overwrites=overwrites,
-        reason="Konfiguracja serwera RP (/server)",
-    )
-
-
-@bot.tree.command(name="server", description="Buduje serwer RP wraz z systemami weryfikacji i obsady")
-@app_commands.describe(nazwa_serwera="Opcjonalnie: nowa nazwa serwera")
-async def server_cmd(interaction: discord.Interaction, nazwa_serwera: Optional[str] = None):
-    if not interaction.guild or not isinstance(interaction.user, discord.Member):
-        return
-    if not interaction.user.guild_permissions.administrator:
-        await interaction.response.send_message("❌ Tylko Administrator może użyć `/server`!", ephemeral=True)
-        return
-
-    await interaction.response.defer(thinking=True, ephemeral=True)
-    guild = interaction.guild
-    everyone = guild.default_role
-
-    try:
-        if nazwa_serwera:
-            await guild.edit(name=nazwa_serwera)
-
-        p_zarzad = await znajdz_lub_utworz_role(guild, "━━ ZARZĄD ━━", discord.Color.dark_grey(), hoist=False)
-        p_admin = await znajdz_lub_utworz_role(guild, "━━ ADMINISTRACJA ━━", discord.Color.dark_grey(), hoist=False)
-        p_frakcje = await znajdz_lub_utworz_role(guild, "━━ FRAKCJE RP ━━", discord.Color.dark_grey(), hoist=False)
-        p_gracze = await znajdz_lub_utworz_role(guild, "━━ OBYWATELE ━━", discord.Color.dark_grey(), hoist=False)
-
-        r_zarzad = await znajdz_lub_utworz_role(
-            guild, "Zarząd Główny", discord.Color.dark_red(),
-            uprawnienia=discord.Permissions(administrator=True),
-        )
-        r_admin = await znajdz_lub_utworz_role(
-            guild, "Administrator", discord.Color.red(),
-            uprawnienia=discord.Permissions(
-                manage_messages=True, kick_members=True, ban_members=True,
-                moderate_members=True, mute_members=True, move_members=True, view_audit_log=True,
-            ),
-        )
-        r_mod = await znajdz_lub_utworz_role(
-            guild, "Moderator", discord.Color.orange(),
-            uprawnienia=discord.Permissions(manage_messages=True, moderate_members=True, mute_members=True),
-        )
-        r_policja = await znajdz_lub_utworz_role(guild, "Policja", discord.Color.blue())
-        r_ems = await znajdz_lub_utworz_role(guild, "EMS", discord.Color.teal())
-        r_mechanik = await znajdz_lub_utworz_role(guild, "Mechanik", discord.Color.gold())
-        r_zweryfikowany = await znajdz_lub_utworz_role(guild, "Zweryfikowany", discord.Color.green(), hoist=False)
-        r_cywil = await znajdz_lub_utworz_role(guild, "Cywil", discord.Color.light_grey())
-
-        baza["przedzialki_role"] = [p_zarzad.id, p_admin.id, p_frakcje.id, p_gracze.id]
-        baza["obsada_role"] = [r_zarzad.id, r_admin.id, r_mod.id]
-        baza["obsada_wykluczone"] = []
-
-        info_perm = {
-            everyone: discord.PermissionOverwrite(view_channel=True, send_messages=False, add_reactions=False),
-            r_zarzad: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_messages=True),
-            r_admin: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_messages=True),
-        }
-        verify_perm = {
-            everyone: discord.PermissionOverwrite(view_channel=True, send_messages=False),
-            r_zweryfikowany: discord.PermissionOverwrite(view_channel=False),
-            r_zarzad: discord.PermissionOverwrite(view_channel=True, send_messages=True),
-            r_admin: discord.PermissionOverwrite(view_channel=True, send_messages=True),
-        }
-        rp_perm = {
-            everyone: discord.PermissionOverwrite(view_channel=False),
-            r_zweryfikowany: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-            r_cywil: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-            r_policja: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-            r_ems: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-            r_mechanik: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-            r_mod: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_messages=True),
-            r_admin: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_messages=True),
-            r_zarzad: discord.
+        print(f"[SETUP] Bot online jako {self
